@@ -53,3 +53,15 @@ services:
 **Extensibility:** Mount Caddyfile snippets to `/etc/frankenphp/Caddyfile.d/*.caddyfile`
 
 **Init scripts:** Place `.sh` files in `/docker-entrypoint.d/`
+
+## postgres-pgvector
+
+PostgreSQL 18.7 (official Debian trixie image, pinned by digest) + [pgvector](https://github.com/pgvector/pgvector) 1.0.0 from the PGDG apt repository. Nothing else changes: same binaries, same glibc 2.41 (collations), same entrypoint and environment variables as `postgres:18.7`.
+
+```yaml
+services:
+  db:
+    image: ghcr.io/myspeedpuzzling/postgres-pgvector:18.7-pgvector1.0.0   # pin the digest in production
+```
+
+Enable it per database with `CREATE EXTENSION vector;`. Built for `linux/amd64` and `linux/arm64`. No scheduled rebuilds: the base digest and the pgvector package version are pinned, so bump both deliberately.

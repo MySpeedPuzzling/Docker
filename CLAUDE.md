@@ -8,8 +8,9 @@ This repository contains Docker base images for the Speedpuzzling.cz project. Im
 
 ## Architecture
 
-Single base image variant:
+Images:
 - `web-base-php85/` - PHP 8.5 based on FrankenPHP (Caddy), includes Inkscape, librsvg2
+- `postgres-pgvector/` - official `postgres:18.7-trixie` (pinned by digest) + pgvector from PGDG apt (pinned version). Must stay Debian trixie: glibc 2.41 = production's collation version (lily.srv D100). No scheduled rebuild
 
 Contains:
 - `Dockerfile` - Main image definition
@@ -44,6 +45,7 @@ GitHub Actions workflows in `.github/workflows/` automatically build and push im
 
 Images are published to:
 - `ghcr.io/myspeedpuzzling/web-base-php85`
+- `ghcr.io/myspeedpuzzling/postgres-pgvector` (tags `18.7-pgvector1.0.0`, `18`, `sha-…`)
 
 ## Key Components
 

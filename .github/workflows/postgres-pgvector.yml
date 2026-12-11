@@ -1,0 +1,126 @@
+# https://docs.docker.com/build/ci/github-actions/multi-platform/
+
+name: PostgreSQL 18 + pgvector
+
+permissions:
+    packages: write
+
+on:
+    workflow_dispatch:
+    push:
+        branches:
+            - 'main'
+        tags:
+            - 'v*.*.*'
+        paths:
+            - 'postgres-pgvector/**'
+            - '.github/workflows/postgres-pgvector.yml'
+
+env:
+    REGISTRY_IMAGE: ghcr.io/myspeedpuzzling/postgres-pgvector
+
+jobs:
+    build:
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    - platform: linux/amd64
+                      runner: ubuntu-latest
+                    - platform: linux/arm64
+                      runner: ubuntu-24.04-arm
+        runs-on: ${{ matrix.runner }}
+        steps:
+            -   name: Prepare
+                run: |
+                    platform=${{ matrix.platform }}
+                    echo "PLATFORM_PAIR=${platform//\//-}" >> $GITHUB_ENV
+
+            -   name: Checkout
+                uses: actions/checkout@v4
+
+            -   name: Docker meta
+                id: meta
+                uses: docker/metadata-action@v5
+                with:
+                    images: ${{ env.REGISTRY_IMAGE }}
+
+            -   name: Set up Docker Buildx
+                uses: docker/setup-buildx-action@v3
+
+            -   name: Login to GHCR
+                uses: docker/login-action@v3
+                with:
+                    registry: ghcr.io
+                    username: ${{ github.repository_owner }}
+                    password: ${{ secrets.GITHUB_TOKEN }}
+
+            -   name: Build and push by digest
+                id: build
+                uses: docker/build-push-action@v6
+                with:
+                    context: ./postgres-pgvector
+                    platforms: ${{ matrix.platform }}
+                    labels: ${{ steps.meta.outputs.labels }}
+                    tags: ${{ env.REGISTRY_IMAGE }}
+                    # zstd layers (Docker >= 23 everywhere that pulls the image)
+                    outputs: type=image,push-by-digest=true,name-canonical=true,push=true,compression=zstd,compression-level=3,force-compression=true,oci-mediatypes=true
+                    cache-from: type=gha,scope=${{ github.workflow }}-${{ env.PLATFORM_PAIR }}
+                    cache-to: type=gha,scope=${{ github.workflow }}-${{ env.PLATFORM_PAIR }},mode=max
+
+            -   name: Export digest
+                run: |
+                    mkdir -p ${{ runner.temp }}/digests
+                    digest="${{ steps.build.outputs.digest }}"
+                    touch "${{ runner.temp }}/digests/${digest#sha256:}"
+
+            -   name: Upload digest
+                uses: actions/upload-artifact@v4
+                with:
+                    name: digests-${{ env.PLATFORM_PAIR }}
+                    path: ${{ runner.temp }}/digests/*
+                    if-no-files-found: error
+                    retention-days: 1
+
+    merge:
+        runs-on: ubuntu-latest
+        needs:
+            - build
+        steps:
+            -   name: Download digests
+                uses: actions/download-artifact@v4
+                with:
+                    path: ${{ runner.temp }}/digests
+                    pattern: digests-*
+                    merge-multiple: true
+
+            -   name: Set up Docker Buildx
+                uses: docker/setup-buildx-action@v3
+
+            -   name: Docker meta
+                id: meta
+                uses: docker/metadata-action@v5
+                with:
+                    images: ${{ env.REGISTRY_IMAGE }}
+                    # 18.7-pgvector1.0.0 = what is inside; pin by digest where it runs (lily.srv D58)
+                    tags: |
+                        type=raw,value=18.7-pgvector1.0.0
+                        type=raw,value=18
+                        type=sha
+
+            -   name: Login to GHCR
+                uses: docker/login-action@v3
+                with:
+                    registry: ghcr.io
+                    username: ${{ github.repository_owner }}
+                    password: ${{ secrets.GITHUB_TOKEN }}
+
+            -   name: Create manifest list and push
+                working-directory: ${{ runner.temp }}/digests
+                run: |
+                    docker buildx imagetools create $(jq -cr '.tags | map("-t " + .) | join(" ")' <<< "$DOCKER_METADATA_OUTPUT_JSON") \
+                        $(printf '${{ env.REGISTRY_IMAGE }}@sha256:%s ' *)
+
+            -   name: Inspect image
+                run: |
+                    docker buildx imagetools inspect ${{ env.REGISTRY_IMAGE }}:18.7-pgvector1.0.0
