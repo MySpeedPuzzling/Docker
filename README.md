@@ -68,4 +68,4 @@ Enable it per database with `CREATE EXTENSION vector;`. Built for `linux/amd64` 
 
 ## Mirrors
 
-`redis:7.2.17` and `buildkit:buildx-stable-1` are unchanged copies (same digest, every platform) of the official images for the app's CI, because Docker Hub and Amazon's public registry refuse GitHub's shared runners at times. Bump the digest in `.github/workflows/mirrors.yml`.
+`redis:7.2.17`, `buildkit:buildx-stable-1` and `node:24.21.0-trixie-slim` are unchanged copies (same digest, every platform) of the official images for the app's CI, because Docker Hub and Amazon's public registry refuse GitHub's shared runners at times. Bump the digest in `.github/workflows/mirrors.yml`.

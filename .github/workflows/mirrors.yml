@@ -1,8 +1,8 @@
 name: Mirrors
 
-# Copies of public images that the app's CI pulls in every run. Docker Hub (429) and Amazon's public registry ("Data limit
+# Copies of public images that the app's CI and image build pull in every run. Docker Hub (429) and Amazon's public registry ("Data limit
 # exceeded") both turn GitHub's shared runners away at times; GHCR does not. Unchanged copies: every platform, same digest.
-# To bump one: change its digest (and tag) here, then the digest in the app's .github/workflows/test.yml.
+# To bump one: change its digest (and tag) here, then the digest in the app's .github/workflows/test.yml (node: its Dockerfile).
 
 permissions:
     packages: write
@@ -27,6 +27,9 @@ jobs:
                     -   target: buildkit:buildx-stable-1
                         digest: sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
                         sources: docker.io/moby/buildkit public.ecr.aws/vend/moby/buildkit
+                    -   target: node:24.21.0-trixie-slim
+                        digest: sha256:173f125896c3b47ddf056734c7ea789d04595a6a08769a8f78e0df642781fb66
+                        sources: docker.io/library/node public.ecr.aws/docker/library/node
         runs-on: ubuntu-latest
         name: ${{ matrix.target }}
         env:

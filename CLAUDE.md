@@ -46,7 +46,7 @@ GitHub Actions workflows in `.github/workflows/` automatically build and push im
 Images are published to:
 - `ghcr.io/myspeedpuzzling/web-base-php85`
 - `ghcr.io/myspeedpuzzling/postgres-pgvector` (tags `18.7-pgvector1.0.0`, `18`, `sha-…`)
-- `ghcr.io/myspeedpuzzling/redis:7.2.17`, `ghcr.io/myspeedpuzzling/buildkit:buildx-stable-1` - unchanged copies for the app's CI (`mirrors.yml`)
+- `ghcr.io/myspeedpuzzling/redis:7.2.17`, `ghcr.io/myspeedpuzzling/buildkit:buildx-stable-1`, `ghcr.io/myspeedpuzzling/node:24.21.0-trixie-slim` - unchanged copies for the app's CI (`mirrors.yml`)
 
 ## Key Components
 
