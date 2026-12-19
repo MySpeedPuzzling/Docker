@@ -65,3 +65,7 @@ services:
 ```
 
 Enable it per database with `CREATE EXTENSION vector;`. Built for `linux/amd64` and `linux/arm64`. No scheduled rebuilds: the base digest and the pgvector package version are pinned, so bump both deliberately.
+
+## Mirrors
+
+`redis:7.2.17` and `buildkit:buildx-stable-1` are unchanged copies (same digest, every platform) of the official images for the app's CI, because Docker Hub and Amazon's public registry refuse GitHub's shared runners at times. Bump the digest in `.github/workflows/mirrors.yml`.

@@ -1,0 +1,58 @@
+name: Mirrors
+
+# Copies of public images that the app's CI pulls in every run. Docker Hub (429) and Amazon's public registry ("Data limit
+# exceeded") both turn GitHub's shared runners away at times; GHCR does not. Unchanged copies: every platform, same digest.
+# To bump one: change its digest (and tag) here, then the digest in the app's .github/workflows/test.yml.
+
+permissions:
+    packages: write
+
+on:
+    workflow_dispatch:
+    push:
+        branches:
+            - 'main'
+        paths:
+            - '.github/workflows/mirrors.yml'
+
+jobs:
+    mirror:
+        strategy:
+            fail-fast: false
+            matrix:
+                include:
+                    -   target: redis:7.2.17
+                        digest: sha256:6a8e28edea75d4d5e9c98447447cc6c69f5ddb451f79177b10d76e877a6bdee5
+                        sources: docker.io/library/redis public.ecr.aws/docker/library/redis
+                    -   target: buildkit:buildx-stable-1
+                        digest: sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
+                        sources: docker.io/moby/buildkit public.ecr.aws/vend/moby/buildkit
+        runs-on: ubuntu-latest
+        name: ${{ matrix.target }}
+        env:
+            TARGET: ghcr.io/myspeedpuzzling/${{ matrix.target }}
+            DIGEST: ${{ matrix.digest }}
+            SOURCES: ${{ matrix.sources }}
+        steps:
+            -   name: Login to GHCR
+                uses: docker/login-action@v3
+                with:
+                    registry: ghcr.io
+                    username: ${{ github.repository_owner }}
+                    password: ${{ secrets.GITHUB_TOKEN }}
+
+            -   name: Copy
+                run: |
+                    for attempt in 1 2 3 4; do
+                        for source in $SOURCES; do
+                            if docker buildx imagetools create --tag "$TARGET" "$source@$DIGEST"; then exit 0; fi
+                        done
+                        sleep $((attempt * 20))
+                    done
+                    exit 1
+
+            -   name: The copy is the same image
+                run: |
+                    copied="$(docker buildx imagetools inspect "$TARGET" --format '{{json .Manifest.Digest}}' | tr -d '"')"
+                    echo "$TARGET@$copied"
+                    test "$copied" = "$DIGEST"
