@@ -129,9 +129,16 @@ RUN ldconfig \
 RUN mv "$PHP_INI_DIR/conf.d/docker-php-ext-xdebug.ini" "$PHP_INI_DIR/conf.d/docker-php-ext-xdebug.ini.disabled"
 
 # Layer 4: Node.js and Sentry CLI
+# Sentry CLI: pinned, bump it on purpose. Unpinned, a nightly rebuild moved every app from v3 to v4 on its own
+# (2026-12), and a later v4 drops the v3 syntax (`sentry-cli monitors run`) that the apps' cron jobs use.
+# No update check: it calls api.github.com on every run, and each cron run is a fresh container, so the jobs of one
+# server used up its 60 anonymous GitHub calls per hour.
+ARG SENTRY_CLI_VERSION=4.8.0
+ENV SENTRY_CLI_NO_UPDATE_CHECK=1
 RUN curl -fsSL https://deb.nodesource.com/setup_lts.x | bash - \
     && apt-get install -y nodejs \
-    && curl -sL https://sentry.io/get-cli/ | bash \
+    && curl -fsSL https://sentry.io/get-cli/ | SENTRY_CLI_VERSION="$SENTRY_CLI_VERSION" bash \
+    && sentry --version | grep -qF "$SENTRY_CLI_VERSION" \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
 
 # Debian's libheif1 comes back as a dependency of ImageMagick (imagick pulls
