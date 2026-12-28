@@ -118,10 +118,33 @@ RUN ldconfig \
         gd \
         exif \
         redis \
-        excimer \
         xsl \
         imagick \
         xdebug
+
+# Layer 3b: excimer (Sentry's PHP profiler), pinned. Excimer left PECL for PIE
+# (wikimedia/excimer): its last PECL release is 1.2.6 (2026-04), and from 1.2.7 the
+# repository has no package.xml, so install-php-extensions can neither fetch a newer
+# release nor build the git tag. Compiled from the release tag instead; the build
+# tools are removed again in the same layer. Bump EXCIMER_VERSION on purpose
+# (tags: https://github.com/wikimedia/mediawiki-php-excimer/tags).
+ARG EXCIMER_VERSION=1.2.8
+RUN set -eux; \
+    savedAptMark="$(apt-mark showmanual)"; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends $PHPIZE_DEPS; \
+    mkdir -p /usr/src/excimer; \
+    curl -fsSL "https://codeload.github.com/wikimedia/mediawiki-php-excimer/tar.gz/refs/tags/${EXCIMER_VERSION}" \
+        | tar -xz --strip-components=1 -C /usr/src/excimer; \
+    cd /usr/src/excimer; \
+    phpize; ./configure; make -j"$(nproc)"; make install; \
+    docker-php-ext-enable excimer; \
+    cd /; rm -rf /usr/src/excimer; \
+    apt-mark auto '.*' > /dev/null; \
+    [ -z "$savedAptMark" ] || apt-mark manual $savedAptMark; \
+    apt-get purge -y --auto-remove -o APT::AutoRemove::RecommendsImportant=false; \
+    rm -rf /var/lib/apt/lists/*; \
+    test "$(php -r 'echo phpversion("excimer");')" = "$EXCIMER_VERSION"
 
 # Xdebug stays installed but ships disabled: the entrypoint enables it only
 # when XDEBUG_MODE is set (dev compose does). Merely loading the extension
