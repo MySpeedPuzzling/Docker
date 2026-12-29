@@ -1,0 +1,12 @@
+# Only the PHP extensions installer (pinned by digest in web-base-php85/Dockerfile). Everything else is
+# either unpinned on purpose (a rebuild takes the latest) or bumped by hand.
+# Pull requests do not build the image: run the "Web PHP 8.5 (FrankenPHP)" workflow on the branch before merging.
+version: 2
+updates:
+    -   package-ecosystem: docker
+        directory: /web-base-php85
+        schedule:
+            interval: weekly
+        allow:
+            -   dependency-name: 'mlocati/install-php-extensions'
+            -   dependency-name: 'ghcr.io/mlocati/install-php-extensions'
