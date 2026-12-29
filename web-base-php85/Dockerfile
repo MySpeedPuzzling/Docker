@@ -1,3 +1,11 @@
+# Very convenient PHP extensions installer: https://github.com/mlocati/install-php-extensions
+# (successor of the discontinued docker-php-extension-installer; it also installs from Packagist).
+# Pinned by digest: it runs as root in an image that is rebuilt daily with nobody looking, so a new
+# version comes in only through a pull request (.github/dependabot.yml). A stage of its own, because
+# Dependabot updates FROM lines.
+FROM ghcr.io/mlocati/install-php-extensions:0.14.1@sha256:62387ec48bd0e92fb0f947b62e0132bfa63e3dfc0f5668d976eb22157700a462 AS php-extension-installer
+
+
 # libheif 1.20.2 with AVIF support, compiled in its own stage: the compiler
 # toolchain, cmake and every -dev package it needs stay here, only the
 # `make install` output is copied into the final image. libmagickwand-dev is
@@ -49,10 +57,8 @@ ENV COMPOSER_ALLOW_SUPERUSER=1 \
 
 COPY bin/wait-for-it.sh /usr/local/bin/wait-for-it
 
-# Very convenient PHP extensions installer: https://github.com/mlocati/install-php-extensions
-# (successor of the discontinued docker-php-extension-installer; it also installs from Packagist).
-# Pinned: it is young and releases often, bump it on purpose.
-COPY --from=ghcr.io/mlocati/install-php-extensions:0.14.1 /usr/bin/install-php-extensions /usr/local/bin/
+# The PHP extensions installer, see the first stage
+COPY --from=php-extension-installer /usr/bin/install-php-extensions /usr/local/bin/
 
 # Layer 1: System dependencies - runtime only. No compilers, cmake or -dev
 # headers: libheif is built in the stage above, and install-php-extensions
@@ -106,7 +112,8 @@ COPY --from=libheif /libheif-install/usr/local/ /usr/local/
 
 # Layer 3: PHP extensions (the installer adds the -dev packages it needs and
 # purges them, with everything they pulled in, before the layer is committed).
-# excimer (Sentry's PHP profiler) is pinned and comes from Packagist: it left PECL after 1.2.6.
+# No versions here on purpose: the daily rebuild brings their fixes, and the app's CI tests them
+# inside this image before a release.
 RUN ldconfig \
     && install-php-extensions \
         @composer \
@@ -121,7 +128,7 @@ RUN ldconfig \
         gd \
         exif \
         redis \
-        excimer:1.2.8 \
+        excimer \
         xsl \
         imagick \
         xdebug
