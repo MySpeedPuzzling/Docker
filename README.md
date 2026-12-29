@@ -52,6 +52,8 @@ services:
 
 **Extensibility:** Mount Caddyfile snippets to `/etc/frankenphp/Caddyfile.d/*.caddyfile`
 
+**Missing static files:** `/build`, `/bundles`, `/css`, `/fonts` and `/img` are served without PHP. A person who opens a missing one gets the app's `public/404.html` (status 404), everything else the text `404 Not Found`. Never cached.
+
 **Init scripts:** Place `.sh` files in `/docker-entrypoint.d/`
 
 ## postgres-pgvector
