@@ -20,11 +20,12 @@
   <policy domain="delegate" rights="none" pattern="HTTP" />
   <!-- prevent reading files via @filename -->
   <policy domain="path" rights="none" pattern="@*"/>
-  <!-- disable ghostscript format types -->
-  <policy domain="coder" rights="none" pattern="PS" />
-  <policy domain="coder" rights="none" pattern="PS2" />
-  <policy domain="coder" rights="none" pattern="PS3" />
-  <policy domain="coder" rights="none" pattern="EPS" />
-  <policy domain="coder" rights="none" pattern="PDF" />
-  <policy domain="coder" rights="none" pattern="XPS" />
+  <!-- Only the formats the app needs: the photos people upload (PhotoUploadLimits in the app), the pictures it draws
+       (PNG, JPEG, WebP) and the ones ImageMagick makes itself (plain colours, gradients; PLASMA only in tests).
+       Everything else is closed for reading and writing - most of ImageMagick's security holes are in decoders of
+       formats nobody sends us (PS, PDF, SVG, MVG, MSL, EXR, FITS...). The last matching rule wins. -->
+  <policy domain="coder" rights="none" pattern="*" />
+  <policy domain="coder" rights="read | write" pattern="{JPEG,JPG,PJPEG,PNG,PNG00,PNG8,PNG24,PNG32,PNG48,PNG64,GIF,GIF87,WEBP,HEIC,HEIF,AVIF,XC,CANVAS,GRADIENT,RADIAL-GRADIENT,PLASMA}" />
+  <!-- no external programs at all -->
+  <policy domain="delegate" rights="none" pattern="*" />
 </policymap>
