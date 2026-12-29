@@ -9,7 +9,7 @@ This repository contains Docker base images for the Speedpuzzling.cz project. Im
 ## Architecture
 
 Images:
-- `web-base-php85/` - PHP 8.5 based on FrankenPHP (Caddy), includes Inkscape, librsvg2
+- `web-base-php85/` - PHP 8.5 based on FrankenPHP (Caddy), Debian 13 (trixie)
 - `postgres-pgvector/` - official `postgres:18.7-trixie` (pinned by digest) + pgvector from PGDG apt (pinned version). Must stay Debian trixie: glibc 2.41 = production's collation version (lily.srv D100). No scheduled rebuild
 
 Contains:
@@ -52,5 +52,5 @@ Images are published to:
 
 - **FrankenPHP**: Application server on port 8080, worker mode
 - **PHP Extensions**: bcmath, intl, pcntl, zip, uuid, pdo_pgsql, opcache, apcu, gd, exif, redis, xdebug (disabled by default, opt-in via XDEBUG_MODE), excimer, xsl, imagick
-- **libheif**: Custom build with AVIF support for image processing
+- **libheif**: Debian's, with the codec plugins to read and write HEIC and AVIF (checked at the end of the build)
 - **Node.js**: LTS version included for frontend tooling

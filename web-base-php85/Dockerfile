@@ -6,43 +6,7 @@
 FROM ghcr.io/mlocati/install-php-extensions:0.14.1@sha256:62387ec48bd0e92fb0f947b62e0132bfa63e3dfc0f5668d976eb22157700a462 AS php-extension-installer
 
 
-# libheif with AVIF support, compiled in its own stage: the compiler
-# toolchain, cmake and every -dev package it needs stay here, only the
-# `make install` output is copied into the final image. libmagickwand-dev is
-# installed for the -dev libraries it pulls in (tiff, gdk-pixbuf, ...), so
-# libheif's cmake detects the same set as before and builds the same tools
-# and gdk-pixbuf loader.
-# It decodes the HEIC and AVIF photos people upload, so keep it current - nothing reminds of a new
-# version: https://github.com/strukturag/libheif/security/advisories. Bump the version and its commit
-# together (the build fails when the tag points elsewhere).
-FROM dunglas/frankenphp:php8.5-bookworm AS libheif
-
-ARG LIBHEIF_VERSION=1.23.7
-ARG LIBHEIF_COMMIT=12a259a5882dd99d45ec5fc77e296a3b620d1e2e
-
-RUN apt-get update && apt-get install -y \
-        build-essential \
-        cmake \
-        git \
-        pkg-config \
-        libmagickwand-dev \
-        libde265-dev \
-        libx265-dev \
-        libaom-dev \
-        libdav1d-dev \
-        libjpeg-dev \
-        libpng-dev \
-        libwebp-dev \
-    && git clone --depth 1 --branch "v${LIBHEIF_VERSION}" https://github.com/strukturag/libheif.git /usr/local/src/libheif \
-    && test "$(git -C /usr/local/src/libheif rev-parse HEAD)" = "$LIBHEIF_COMMIT" \
-    && mkdir /usr/local/src/libheif/build \
-    && cd /usr/local/src/libheif/build \
-    && cmake -DENABLE_AVIF=ON -DBUILD_TESTING=OFF .. \
-    && make -j"$(nproc)" \
-    && make install DESTDIR=/libheif-install
-
-
-FROM dunglas/frankenphp:php8.5-bookworm
+FROM dunglas/frankenphp:php8.5-trixie
 
 ENV COMPOSER_ALLOW_SUPERUSER=1 \
     COMPOSER_MEMORY_LIMIT=-1 \
@@ -67,13 +31,12 @@ COPY bin/wait-for-it.sh /usr/local/bin/wait-for-it
 # The PHP extensions installer, see the first stage
 COPY --from=php-extension-installer /usr/bin/install-php-extensions /usr/local/bin/
 
-# Layer 1: System dependencies - runtime only. No compilers, cmake or -dev
-# headers: libheif is built in the stage above, and install-php-extensions
-# installs the -dev packages it needs and removes them in its own layer.
-# Listed explicitly: the runtime libraries the custom libheif links to, and
-# the image libraries/tools that used to arrive only as dependencies of the
-# -dev packages (libtiffxx6 ... gir1.2-rsvg-2.0), so nothing image-related
-# disappears with the headers.
+# Layer 1: System dependencies - runtime only, no compilers or -dev headers:
+# install-php-extensions installs the -dev packages it needs and removes them in
+# its own layer.
+# libheif (HEIC and AVIF, also the photos people upload) is Debian's, so its
+# security fixes arrive with the daily rebuild. Its codecs are plugins, listed
+# explicitly: read and write of both formats (checked at the end of this file).
 # procps (ps, top, free, pgrep) is listed for debugging inside the container -
 # it used to arrive only as a dependency of the tools below.
 # No wkhtmltopdf, inkscape or librsvg2-bin (2026-10): the app never called them
@@ -93,15 +56,15 @@ RUN chmod +x /usr/local/bin/wait-for-it \
         nano \
         procps \
         imagemagick \
-        libmagickwand-6.q16-6 \
-        libmagickcore-6.q16-6-extra \
-        libde265-0 \
-        libx265-199 \
-        libaom3 \
-        libdav1d6 \
-        libnuma1 \
+        libmagickwand-7.q16-10 \
+        libmagickcore-7.q16-10-extra \
+        libheif1 \
+        libheif-plugin-libde265 \
+        libheif-plugin-x265 \
+        libheif-plugin-aomdec \
+        libheif-plugin-aomenc \
         libjpeg62-turbo \
-        libpng16-16 \
+        libpng16-16t64 \
         libwebp7 \
         libtiff6 \
         libtiffxx6 \
@@ -114,15 +77,11 @@ RUN chmod +x /usr/local/bin/wait-for-it \
         zstd \
     && rm -rf /var/lib/apt/lists/*
 
-# Layer 2: libheif with AVIF support (built in the libheif stage)
-COPY --from=libheif /libheif-install/usr/local/ /usr/local/
-
 # Layer 3: PHP extensions (the installer adds the -dev packages it needs and
 # purges them, with everything they pulled in, before the layer is committed).
 # No versions here on purpose: the daily rebuild runs without the build cache and takes the latest
 # ones, and the app's CI tests them inside this image before a release.
-RUN ldconfig \
-    && install-php-extensions \
+RUN install-php-extensions \
         @composer \
         bcmath \
         intl \
@@ -159,21 +118,13 @@ RUN curl -fsSL https://deb.nodesource.com/setup_lts.x | bash - \
     && sentry --version | grep -qF "$SENTRY_CLI_VERSION" \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
 
-# Debian's libheif1 comes back as a dependency of ImageMagick (imagick pulls
-# it in), and its file wins SONAME resolution over /usr/local/lib,
-# leaving the custom build unused. Divert the distro files out of
-# the linker's search path and assert the ImageMagick heic coder now resolves
-# the custom build.
-RUN set -eux; \
-    mkdir -p /usr/lib/diverted-libheif; \
-    for f in /usr/lib/*-linux-gnu/libheif.so.1*; do \
-        dpkg-divert --divert "/usr/lib/diverted-libheif/$(basename "$f")" --rename "$f"; \
-    done; \
-    ldconfig; \
-    coder="$(find /usr/lib -path '*coders*' -name 'heic.so' | head -1)"; \
-    ldd "$coder" | grep -q '/usr/local/lib/libheif.so.1'
+COPY imagemagick-policy.xml /etc/ImageMagick-7/policy.xml
 
-COPY imagemagick-policy.xml /etc/ImageMagick-6/policy.xml
+# HEIC and AVIF must be readable and writable: a missing codec plugin fails the build here, not an upload later
+RUN php -r 'foreach (["heic", "avif"] as $format) { \
+        $image = new Imagick(); $image->newImage(64, 48, "red"); $image->setImageFormat($format); \
+        $read = new Imagick(); $read->readImageBlob($image->getImageBlob()); \
+        if ($read->getImageWidth() !== 64) { exit(1); } }'
 COPY Caddyfile /etc/caddy/Caddyfile
 
 WORKDIR /app
