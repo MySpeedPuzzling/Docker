@@ -49,8 +49,10 @@ ENV COMPOSER_ALLOW_SUPERUSER=1 \
 
 COPY bin/wait-for-it.sh /usr/local/bin/wait-for-it
 
-# Very convenient PHP extensions installer: https://github.com/mlocati/docker-php-extension-installer
-COPY --from=mlocati/php-extension-installer /usr/bin/install-php-extensions /usr/local/bin/
+# Very convenient PHP extensions installer: https://github.com/mlocati/install-php-extensions
+# (successor of the discontinued docker-php-extension-installer; it also installs from Packagist).
+# Pinned: it is young and releases often, bump it on purpose.
+COPY --from=ghcr.io/mlocati/install-php-extensions:0.14.1 /usr/bin/install-php-extensions /usr/local/bin/
 
 # Layer 1: System dependencies - runtime only. No compilers, cmake or -dev
 # headers: libheif is built in the stage above, and install-php-extensions
@@ -103,7 +105,8 @@ RUN chmod +x /usr/local/bin/wait-for-it \
 COPY --from=libheif /libheif-install/usr/local/ /usr/local/
 
 # Layer 3: PHP extensions (the installer adds the -dev packages it needs and
-# purges them, with everything they pulled in, before the layer is committed)
+# purges them, with everything they pulled in, before the layer is committed).
+# excimer (Sentry's PHP profiler) is pinned and comes from Packagist: it left PECL after 1.2.6.
 RUN ldconfig \
     && install-php-extensions \
         @composer \
@@ -118,38 +121,16 @@ RUN ldconfig \
         gd \
         exif \
         redis \
+        excimer:1.2.8 \
         xsl \
         imagick \
         xdebug
 
-# Layer 3b: excimer (Sentry's PHP profiler), pinned. Excimer left PECL for PIE
-# (wikimedia/excimer): its last PECL release is 1.2.6 (2026-04), and from 1.2.7 the
-# repository has no package.xml, so install-php-extensions can neither fetch a newer
-# release nor build the git tag. Compiled from the release tag instead; the build
-# tools are removed again in the same layer. Bump EXCIMER_VERSION on purpose
-# (tags: https://github.com/wikimedia/mediawiki-php-excimer/tags).
-ARG EXCIMER_VERSION=1.2.8
-RUN set -eux; \
-    savedAptMark="$(apt-mark showmanual)"; \
-    apt-get update; \
-    apt-get install -y --no-install-recommends $PHPIZE_DEPS; \
-    mkdir -p /usr/src/excimer; \
-    curl -fsSL "https://codeload.github.com/wikimedia/mediawiki-php-excimer/tar.gz/refs/tags/${EXCIMER_VERSION}" \
-        | tar -xz --strip-components=1 -C /usr/src/excimer; \
-    cd /usr/src/excimer; \
-    phpize; ./configure; make -j"$(nproc)"; make install; \
-    docker-php-ext-enable excimer; \
-    cd /; rm -rf /usr/src/excimer; \
-    apt-mark auto '.*' > /dev/null; \
-    [ -z "$savedAptMark" ] || apt-mark manual $savedAptMark; \
-    apt-get purge -y --auto-remove -o APT::AutoRemove::RecommendsImportant=false; \
-    rm -rf /var/lib/apt/lists/*; \
-    test "$(php -r 'echo phpversion("excimer");')" = "$EXCIMER_VERSION"
-
 # Xdebug stays installed but ships disabled: the entrypoint enables it only
 # when XDEBUG_MODE is set (dev compose does). Merely loading the extension
 # costs significant performance, so no derived image can run it by accident.
-RUN mv "$PHP_INI_DIR/conf.d/docker-php-ext-xdebug.ini" "$PHP_INI_DIR/conf.d/docker-php-ext-xdebug.ini.disabled"
+# The installer names its file xx-php-ext-xdebug.ini; the entrypoint expects the name below.
+RUN mv "$PHP_INI_DIR/conf.d/xx-php-ext-xdebug.ini" "$PHP_INI_DIR/conf.d/docker-php-ext-xdebug.ini.disabled"
 
 # Layer 4: Node.js and Sentry CLI
 # Sentry CLI: pinned, bump it on purpose. Unpinned, a nightly rebuild moved every app from v3 to v4 on its own
