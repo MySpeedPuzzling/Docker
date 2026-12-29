@@ -120,11 +120,16 @@ RUN curl -fsSL https://deb.nodesource.com/setup_lts.x | bash - \
 
 COPY imagemagick-policy.xml /etc/ImageMagick-7/policy.xml
 
-# HEIC and AVIF must be readable and writable: a missing codec plugin fails the build here, not an upload later
-RUN php -r 'foreach (["heic", "avif"] as $format) { \
+# The formats the app needs must be readable and writable (a missing codec plugin fails the build here, not an upload
+# later), and the closed ones really closed (a policy that is not loaded would allow everything)
+RUN php -r 'foreach (["heic", "avif", "jpeg", "png", "webp", "gif"] as $format) { \
         $image = new Imagick(); $image->newImage(64, 48, "red"); $image->setImageFormat($format); \
         $read = new Imagick(); $read->readImageBlob($image->getImageBlob()); \
-        if ($read->getImageWidth() !== 64) { exit(1); } }'
+        if ($read->getImageWidth() !== 64) { exit(1); } } \
+    foreach (["svg", "mvg", "msl", "pdf", "tiff", "bmp", "miff", "text"] as $format) { \
+        try { $image = new Imagick(); $image->newImage(8, 8, "red"); $image->setImageFormat($format); $image->getImageBlob(); } \
+        catch (ImagickException) { continue; } \
+        fwrite(STDERR, "$format is open\n"); exit(1); }'
 COPY Caddyfile /etc/caddy/Caddyfile
 
 WORKDIR /app
