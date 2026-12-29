@@ -98,4 +98,25 @@ import /etc/frankenphp/Caddyfile.d/*.caddyfile
     handle {
         php_server
     }
+
+    # A missing file in the static directories above: Caddy's bare 404 has neither a body nor a Content-Type, so a
+    # browser that opens such an address saves an empty file. A person gets the app's own public/404.html (when it has
+    # one), an <img>, <script> or stylesheet gets one line of text. Symfony's own 404 pages do not pass through here.
+    handle_errors 404 {
+        header Cache-Control "no-store"
+
+        @page {
+            header Accept *text/html*
+            file /404.html
+        }
+        handle @page {
+            rewrite * /404.html
+            file_server
+        }
+
+        handle {
+            header Content-Type "text/plain; charset=utf-8"
+            respond "404 Not Found"
+        }
+    }
 }
