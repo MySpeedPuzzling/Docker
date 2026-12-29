@@ -70,6 +70,10 @@ jobs:
                     # runners have 28, lily 29). force-compression re-compresses the
                     # upstream frankenphp layers too.
                     outputs: type=image,push-by-digest=true,name-canonical=true,push=true,compression=zstd,compression-level=3,force-compression=true,oci-mediatypes=true
+                    # The daily run starts from zero and refreshes the cache, so that Debian's security
+                    # fixes and new extension versions really arrive. With the cache it was a no-op until
+                    # FrankenPHP published a new base image.
+                    no-cache: ${{ github.event_name == 'schedule' }}
                     cache-from: type=gha,scope=${{ github.workflow }}-${{ env.PLATFORM_PAIR }}
                     cache-to: type=gha,scope=${{ github.workflow }}-${{ env.PLATFORM_PAIR }},mode=max
 
