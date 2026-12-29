@@ -6,13 +6,19 @@
 FROM ghcr.io/mlocati/install-php-extensions:0.14.1@sha256:62387ec48bd0e92fb0f947b62e0132bfa63e3dfc0f5668d976eb22157700a462 AS php-extension-installer
 
 
-# libheif 1.20.2 with AVIF support, compiled in its own stage: the compiler
+# libheif with AVIF support, compiled in its own stage: the compiler
 # toolchain, cmake and every -dev package it needs stay here, only the
 # `make install` output is copied into the final image. libmagickwand-dev is
 # installed for the -dev libraries it pulls in (tiff, gdk-pixbuf, ...), so
 # libheif's cmake detects the same set as before and builds the same tools
 # and gdk-pixbuf loader.
+# It decodes the HEIC and AVIF photos people upload, so keep it current - nothing reminds of a new
+# version: https://github.com/strukturag/libheif/security/advisories. Bump the version and its commit
+# together (the build fails when the tag points elsewhere).
 FROM dunglas/frankenphp:php8.5-bookworm AS libheif
+
+ARG LIBHEIF_VERSION=1.23.7
+ARG LIBHEIF_COMMIT=12a259a5882dd99d45ec5fc77e296a3b620d1e2e
 
 RUN apt-get update && apt-get install -y \
         build-essential \
@@ -27,10 +33,11 @@ RUN apt-get update && apt-get install -y \
         libjpeg-dev \
         libpng-dev \
         libwebp-dev \
-    && git clone --depth 1 --branch v1.20.2 https://github.com/strukturag/libheif.git /usr/local/src/libheif \
+    && git clone --depth 1 --branch "v${LIBHEIF_VERSION}" https://github.com/strukturag/libheif.git /usr/local/src/libheif \
+    && test "$(git -C /usr/local/src/libheif rev-parse HEAD)" = "$LIBHEIF_COMMIT" \
     && mkdir /usr/local/src/libheif/build \
     && cd /usr/local/src/libheif/build \
-    && cmake -DENABLE_AVIF=ON .. \
+    && cmake -DENABLE_AVIF=ON -DBUILD_TESTING=OFF .. \
     && make -j"$(nproc)" \
     && make install DESTDIR=/libheif-install
 
@@ -155,7 +162,7 @@ RUN curl -fsSL https://deb.nodesource.com/setup_lts.x | bash - \
 
 # Debian's libheif1 comes back as a dependency of ImageMagick (imagick pulls
 # it in), and its file wins SONAME resolution over /usr/local/lib,
-# leaving the custom v1.20.2 AVIF build unused. Divert the distro files out of
+# leaving the custom build unused. Divert the distro files out of
 # the linker's search path and assert the ImageMagick heic coder now resolves
 # the custom build.
 RUN set -eux; \
