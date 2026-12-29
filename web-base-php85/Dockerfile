@@ -119,9 +119,8 @@ COPY --from=libheif /libheif-install/usr/local/ /usr/local/
 
 # Layer 3: PHP extensions (the installer adds the -dev packages it needs and
 # purges them, with everything they pulled in, before the layer is committed).
-# No versions here on purpose: a rebuild of this layer takes the latest ones (the build cache keeps it
-# until the FrankenPHP base image or a line above changes), and the app's CI tests them inside this
-# image before a release.
+# No versions here on purpose: the daily rebuild runs without the build cache and takes the latest
+# ones, and the app's CI tests them inside this image before a release.
 RUN ldconfig \
     && install-php-extensions \
         @composer \
