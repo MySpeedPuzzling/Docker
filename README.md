@@ -52,6 +52,8 @@ services:
 
 **Extensibility:** Mount Caddyfile snippets to `/etc/frankenphp/Caddyfile.d/*.caddyfile`
 
+**Compression:** brotli or gzip for Caddy's own list of types and for `application/vnd.live-component+html` (Symfony UX Live Components, which Caddy does not know). The whole list stands in the `Caddyfile`, because a `match` in `encode` replaces Caddy's: compare the two when Caddy gets a new minor version.
+
 **Missing static files:** `/build`, `/bundles`, `/css`, `/fonts` and `/img` are served without PHP. A person who opens a missing one gets the app's `public/404.html` (status 404), everything else the text `404 Not Found`. Never cached.
 
 **Init scripts:** Place `.sh` files in `/docker-entrypoint.d/`

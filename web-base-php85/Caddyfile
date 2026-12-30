@@ -71,8 +71,52 @@ import /etc/frankenphp/Caddyfile.d/*.caddyfile
     @serviceWorker path /service-worker.js
     header @serviceWorker Cache-Control "no-cache"
 
-    # Encode dynamic responses with brotli/gzip (brotli preferred, ~20% smaller than gzip)
-    encode br gzip
+    # Encode dynamic responses with brotli/gzip (brotli preferred, ~20% smaller than gzip).
+    # `match` replaces Caddy's own list of types, so that list stands here whole (Caddy 2.11.9,
+    # modules/caddyhttp/encode/encode.go), with the types it does not know at the end. Compare it when Caddy
+    # gets a new minor version.
+    encode br gzip {
+        match {
+            header Content-Type application/atom+xml*
+            header Content-Type application/eot*
+            header Content-Type application/font*
+            header Content-Type application/geo+json*
+            header Content-Type application/graphql+json*
+            header Content-Type application/graphql-response+json*
+            header Content-Type application/javascript*
+            header Content-Type application/json*
+            header Content-Type application/ld+json*
+            header Content-Type application/manifest+json*
+            header Content-Type application/opentype*
+            header Content-Type application/otf*
+            header Content-Type application/rss+xml*
+            header Content-Type application/truetype*
+            header Content-Type application/ttf*
+            header Content-Type application/vnd.api+json*
+            header Content-Type application/vnd.ms-fontobject*
+            header Content-Type application/wasm*
+            header Content-Type application/x-httpd-cgi*
+            header Content-Type application/x-javascript*
+            header Content-Type application/x-opentype*
+            header Content-Type application/x-otf*
+            header Content-Type application/x-perl*
+            header Content-Type application/x-protobuf*
+            header Content-Type application/x-ttf*
+            header Content-Type application/xhtml+xml*
+            header Content-Type application/xml*
+            header Content-Type font/ttf*
+            header Content-Type font/otf*
+            header Content-Type image/svg+xml*
+            header Content-Type image/vnd.microsoft.icon*
+            header Content-Type image/x-icon*
+            header Content-Type multipart/bag*
+            header Content-Type multipart/mixed*
+            header Content-Type text/*
+
+            # The answers of Symfony UX Live Components: HTML under a type of its own, sent uncompressed without this
+            header Content-Type application/vnd.live-component+html*
+        }
+    }
 
     # Build assets: serve pre-compressed .br/.gz files if they exist (quality 11).
     # Zero CPU overhead — files are compressed at max quality during Docker build.
