@@ -2,9 +2,9 @@
 
 Images are built automatically using Github actions and pushed to Github Container Registry (ghcr.io).
 
-## web-base-php86 (and web-base-php85)
+## web-base-php86
 
-PHP 8.6 base image using FrankenPHP (Caddy). `web-base-php85` is the same image on PHP 8.5, kept until production runs 8.6.
+PHP 8.6 base image using FrankenPHP (Caddy). Until 2027-01-02 there was `web-base-php85` (PHP 8.5); its last image stays in the registry, no longer rebuilt.
 
 **Features:** FrankenPHP worker mode, Mercure hub, full-duplex HTTP/1.1, PHP extensions (bcmath, intl, pcntl, zip, uuid, pdo_pgsql, opcache, apcu, gd, exif, redis, excimer, xsl, imagick, xdebug — disabled unless XDEBUG_MODE is set), libheif with AVIF, Node.js LTS.
 
