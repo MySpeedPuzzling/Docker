@@ -9,7 +9,8 @@ This repository contains Docker base images for the Speedpuzzling.cz project. Im
 ## Architecture
 
 Images:
-- `web-base-php85/` - PHP 8.5 based on FrankenPHP (Caddy), Debian 13 (trixie)
+- `web-base-php86/` - PHP 8.6 based on FrankenPHP (Caddy), Debian 13 (trixie). The app uses this one since 2027-01
+- `web-base-php85/` - PHP 8.5, the same otherwise. Keeps building until production runs 8.6, then it can go
 - `postgres-pgvector/` - official `postgres:18.7-trixie` (pinned by digest) + pgvector from PGDG apt (pinned version). Must stay Debian trixie: glibc 2.41 = production's collation version (lily.srv D100). No scheduled rebuild
 
 Contains:
@@ -34,7 +35,7 @@ memory leaks that the Symfony worker-script restart cannot free; production uses
 ## Building Images Locally
 
 ```bash
-docker build -t web-base-php85 ./web-base-php85
+docker build -t web-base-php86 ./web-base-php86
 ```
 
 ## CI/CD
@@ -44,13 +45,14 @@ GitHub Actions workflows in `.github/workflows/` automatically build and push im
 - Version tags (`v*.*.*`)
 
 Images are published to:
-- `ghcr.io/myspeedpuzzling/web-base-php85`
+- `ghcr.io/myspeedpuzzling/web-base-php86`, `ghcr.io/myspeedpuzzling/web-base-php85`
 - `ghcr.io/myspeedpuzzling/postgres-pgvector` (tags `18.7-pgvector1.0.0`, `18`, `sha-…`)
 - `ghcr.io/myspeedpuzzling/redis:7.2.17`, `ghcr.io/myspeedpuzzling/buildkit:buildx-stable-1`, `ghcr.io/myspeedpuzzling/node:24.21.0-trixie-slim` - unchanged copies for the app's CI (`mirrors.yml`)
 
 ## Key Components
 
 - **FrankenPHP**: Application server on port 8080, worker mode
+- **PHP 8.6 differences** (web-base-php86): `mbstring` is installed explicitly (8.6 images no longer bundle it), `opcache` is not in the list (always built in), and the 8.6 images have no `pecl`, so extensions come from Packagist through install-php-extensions. imagick and xdebug are forced at exact versions until the installer's support table lists 8.6 for them (see the Dockerfile)
 - **PHP Extensions**: bcmath, intl, pcntl, zip, uuid, pdo_pgsql, opcache, apcu, gd, exif, redis, xdebug (disabled by default, opt-in via XDEBUG_MODE), excimer, xsl, imagick
 - **libheif**: Debian's, with the codec plugins to read and write HEIC and AVIF (checked at the end of the build)
 - **Node.js**: LTS version included for frontend tooling
