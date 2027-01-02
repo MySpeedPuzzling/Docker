@@ -3,7 +3,7 @@
 # Pinned by digest: it runs as root in an image that is rebuilt daily with nobody looking, so a new
 # version comes in only through a pull request (.github/dependabot.yml). A stage of its own, because
 # Dependabot updates FROM lines.
-FROM ghcr.io/mlocati/install-php-extensions:0.14.1@sha256:62387ec48bd0e92fb0f947b62e0132bfa63e3dfc0f5668d976eb22157700a462 AS php-extension-installer
+FROM ghcr.io/mlocati/install-php-extensions:0.14.3@sha256:1940fd9adb27098f7bae8d3073d42bceda1de7869707f5b5d67aab08c1bef90b AS php-extension-installer
 
 
 FROM dunglas/frankenphp:php8.6-trixie
