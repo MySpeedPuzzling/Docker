@@ -10,7 +10,7 @@ This repository contains Docker base images for the Speedpuzzling.cz project. Im
 
 Images:
 - `web-base-php86/` - PHP 8.6 based on FrankenPHP (Caddy), Debian 13 (trixie). The app uses this one since 2027-01
-- `web-base-php85/` - PHP 8.5, the same otherwise. Keeps building until production runs 8.6, then it can go
+- PHP 8.5 (`web-base-php85`) was removed on 2027-01-02 when production ran 8.6; its last image stays in the registry, no longer rebuilt
 - `postgres-pgvector/` - official `postgres:18.7-trixie` (pinned by digest) + pgvector from PGDG apt (pinned version). Must stay Debian trixie: glibc 2.41 = production's collation version (lily.srv D100). No scheduled rebuild
 
 Contains:
@@ -45,7 +45,7 @@ GitHub Actions workflows in `.github/workflows/` automatically build and push im
 - Version tags (`v*.*.*`)
 
 Images are published to:
-- `ghcr.io/myspeedpuzzling/web-base-php86`, `ghcr.io/myspeedpuzzling/web-base-php85`
+- `ghcr.io/myspeedpuzzling/web-base-php86` (`web-base-php85`: old images only, no longer built)
 - `ghcr.io/myspeedpuzzling/postgres-pgvector` (tags `18.7-pgvector1.0.0`, `18`, `sha-…`)
 - `ghcr.io/myspeedpuzzling/redis:7.2.17`, `ghcr.io/myspeedpuzzling/buildkit:buildx-stable-1`, `ghcr.io/myspeedpuzzling/node:24.21.0-trixie-slim` - unchanged copies for the app's CI (`mirrors.yml`)
 
